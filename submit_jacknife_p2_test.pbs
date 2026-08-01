@@ -1,0 +1,43 @@
+#!/bin/bash
+
+#PBS -N BAO_JK_25_49
+#PBS -q ct64
+#PBS -l select=1:ncpus=8:mem=60gb
+#PBS -l walltime=19:00:00
+#PBS -o /jacknife/test9m/parallelise_job.log
+#PBS -e /jacknife/test9m/parallelise_job.err
+#PBS -j oe
+
+cd $PBS_O_WORKDIR
+
+source ~/.bashrc
+conda activate haloenv
+
+export OMP_NUM_THREADS=2
+export MKL_NUM_THREADS=2
+
+echo "Running on $(hostname)"
+date
+
+START=25
+END=49
+NPROC=4  ##so 4*2threads=8 cpus
+
+for ((jk=START; jk<=END; jk++))
+do
+    echo "Launching JK ${jk}"
+
+    python -u run_jacknife_worker.py ${jk} &
+
+    # keep only NPROC jobs running simultaneously
+    while [ "$(jobs -r | wc -l)" -ge "$NPROC" ]
+    do
+        sleep 5
+    done
+done
+
+wait
+
+echo "All realizations finished."  ###this script works well
+
+date

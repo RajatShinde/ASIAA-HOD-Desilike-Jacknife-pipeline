@@ -1,0 +1,32 @@
+#!/bin/bash
+
+#PBS -N SS_xis90m
+#PBS -q serial
+#PBS -o SS_xis90m.log
+#PBS -e SS_xis90m.err
+#PBS -l walltime=50:00:00
+#PBS -l select=1:ncpus=10:mem=40gb
+
+
+cd $PBS_O_WORKDIR
+
+echo "Running on:"
+hostname
+
+echo "Starting at:"
+date
+
+# Thread control
+export OMP_NUM_THREADS=8
+export MKL_NUM_THREADS=8
+
+source ~/.bashrc
+conda activate haloenv
+
+which python
+python --version
+
+python -u compute_xiSS_once.py
+
+echo "Finished at:"
+date

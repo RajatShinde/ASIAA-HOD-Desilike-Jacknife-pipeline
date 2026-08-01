@@ -1,0 +1,23 @@
+#!/bin/bash
+
+#PBS -N BAO_JK_jacknife
+#PBS -q ct64
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -l walltime=06:00:00
+#PBS -j oe
+
+
+cd $PBS_O_WORKDIR
+
+
+source /software/opt/python/miniconda3/etc/profile.d/conda.sh
+
+conda activate haloenv
+
+
+echo "Running JK ${PBS_ARRAY_INDEX}"
+
+
+python jackknife_worker.py ${PBS_ARRAY_INDEX}
+
+## runs all (25/125)realizations at a time, saving queeing time

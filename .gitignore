@@ -1,0 +1,22 @@
+# Large numpy arrays
+*.npy
+
+# Catalogues
+*.hdf5
+*.h5
+
+# Logs
+*.log
+*.err
+*.out
+
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Temporary files
+*.tmp
+
+
+

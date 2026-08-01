@@ -1,0 +1,19 @@
+#!/bin/bash
+#PBS -N jacknife_reconstruction_p1
+#PBS -q serial
+#PBS -o reconstruction_90m.log
+#PBS -e reconstruction_90m.err
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=30gb
+
+cd $PBS_O_WORKDIR
+
+# Set OMP threads to match the requested PBS processors (ppn)
+export OMP_NUM_THREADS=8
+export MKL_NUM_THREADS=8
+
+source ~/.bashrc
+conda activate haloenv
+
+#python run_clustering.py
+python run_jacknife_p1_reconstruction.py
