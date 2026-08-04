@@ -1,214 +1,146 @@
+import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import os
 
 
-output_dir = "/theory/home/rshinde/projects/jacknife/test9m/"
+basedir = "/theory/home/rshinde/projects/jacknife/test90m/"
 
+cases = [
+    "hod_reconstructed",
+    "dec_reconstructed",
+    "hod_original",
+    "dec_original"
+]
 
 Njack = 125
 
-
-rbins = np.arange(
-    50.0,
-    154.0,
-    4.0
-)
-
-r = 0.5*(rbins[1:]+rbins[:-1])
-
-
-# ======================================================
-# Load all jackknife measurements
-# ======================================================
-
-xi_jk = []
-
-
-for i in range(Njack):
-
-    filename = (
-        output_dir +
-        f"xi_reconstructed_JK{i:03d}.npy"
-    )
-
-    xi_jk.append(
-        np.load(filename)
-    )
-
-
-xi_jk = np.array(xi_jk)
-
-
-print(
-    "xi array shape:",
-    xi_jk.shape
-)
-
-
-# ======================================================
-# Mean correlation    ######IMPORTANT: This is the mean of the jackknife measurements, not the full sample measurement
-# ======================================================
-
-xi_mean = np.mean(
-    xi_jk,
-    axis=0
-)
-
-# ======================================================
-# Covariance
-
-delta = xi_jk - xi_mean
-
-cov = (
-    (Njack-1)/Njack
-    *
-    np.dot(
-        delta.T,
-        delta
-    )
-)
-
-
-print(
-    "Covariance shape:",
-    cov.shape
-)
-
-# ======================================================
-# Errors
-
-errors = np.sqrt(
-    np.diag(cov)
-)
-
-
-# ======================================================
-# Inverse covariance
-# Hartlap correction
+rbins = np.arange(50.0, 154.0, 4.0)
+r = 0.5 * (rbins[1:] + rbins[:-1])
 
 Nbin = len(r)
 
+hartlap = (Njack - Nbin - 2) / (Njack - 1)
 
-hartlap = (
-    Njack - Nbin - 2
-) / (
-    Njack - 1
-)
+print("Hartlap factor =", hartlap)
 
 
-cov_inv = np.linalg.inv(cov)
+for case in cases:
 
-cov_inv_hartlap = (
-    hartlap *
-    cov_inv
-)
+    print("\n==============================")
+    print(case)
+    print("==============================")
 
+    folder = os.path.join(basedir, case)
 
-print(
-    "Hartlap factor (used as finite no. of jacknife realizations):",
-    hartlap
-)
+    # --------------------------------------------------
+    # Load jackknife realizations
+    # --------------------------------------------------
 
-# ======================================================
-# Correlation matrix: added this extra for convenience, as it is often used in plotting and analysis
-# ======================================================
+    xi_jk = np.array([
+        np.load(os.path.join(folder, f"xi_JK{i:03d}.npy"))
+        for i in range(Njack)
+    ])
 
-diag = np.sqrt(np.diag(cov))
+    print("xi shape =", xi_jk.shape)
 
-corr = cov / np.outer(diag, diag)
+    # --------------------------------------------------
+    # Mean
+    # --------------------------------------------------
 
-np.save(
-    output_dir + "correlation_matrix.npy",
-    corr
-)
+    xi_mean = np.mean(xi_jk, axis=0)
 
-pd.DataFrame(corr).to_csv(
-    output_dir + "correlation_matrix.csv",
-    index=False
-)
+    # --------------------------------------------------
+    # Covariance
+    # --------------------------------------------------
 
-# Save
-# ======================================================
+    delta = xi_jk - xi_mean
 
-np.save(
-    output_dir +
-    "xi_mean_reconstructed.npy",
-    xi_mean
-)
+    cov = (Njack - 1) / Njack * delta.T @ delta
 
+    errors = np.sqrt(np.diag(cov))
 
-np.save(
-    output_dir +
-    "covariance.npy",
-    cov
-)
+    cov_inv = hartlap * np.linalg.inv(cov)
 
+    # --------------------------------------------------
+    # Correlation matrix
+    # --------------------------------------------------
 
-np.save(
-    output_dir +
-    "covariance_inverse.npy",
-    cov_inv_hartlap
-)
+    diag = np.sqrt(np.diag(cov))
+    corr = cov / np.outer(diag, diag)
 
-pd.DataFrame(
-    {
+    # --------------------------------------------------
+    # Save numpy
+    # --------------------------------------------------
+
+    np.save(os.path.join(folder, "xi_mean.npy"), xi_mean)
+    np.save(os.path.join(folder, "covariance.npy"), cov)
+    np.save(os.path.join(folder, "covariance_inverse.npy"), cov_inv)
+    np.save(os.path.join(folder, "correlation_matrix.npy"), corr)
+
+    # --------------------------------------------------
+    # Save csv
+    # --------------------------------------------------
+
+    pd.DataFrame({
         "r": r,
         "xi": xi_mean,
         "error": errors
-    }
-).to_csv(
-    output_dir +
-    "xi_mean_with_errors.csv",
-    index=False
-)
+    }).to_csv(
+        os.path.join(folder, "xi_mean_with_errors.csv"),
+        index=False
+    )
 
-pd.DataFrame(
-    cov
-).to_csv(
-    output_dir +
-    "covariance.csv",
-    index=False
-)
+    pd.DataFrame(cov).to_csv(
+        os.path.join(folder, "covariance.csv"),
+        index=False
+    )
 
-##plotting and saving the correlation matrix
+    pd.DataFrame(corr).to_csv(
+        os.path.join(folder, "correlation_matrix.csv"),
+        index=False
+    )
 
-plt.figure(figsize=(7,6))
+    # --------------------------------------------------
+    # Correlation matrix plot
+    # --------------------------------------------------
 
-im = plt.imshow(
-    corr,
-    origin="lower",
-    cmap="coolwarm",
-    vmin=-1,
-    vmax=1
-)
+    plt.figure(figsize=(7, 6))
 
-plt.colorbar(im, label="Correlation")
+    im = plt.imshow(
+        corr,
+        origin="lower",
+        cmap="coolwarm",
+        vmin=-1,
+        vmax=1
+    )
 
-plt.xticks(
-    np.arange(len(r)),
-    np.round(r).astype(int),
-    rotation=90
-)
+    plt.colorbar(im, label="Correlation")
 
-plt.yticks(
-    np.arange(len(r)),
-    np.round(r).astype(int)
-)
+    plt.xticks(
+        np.arange(Nbin),
+        np.round(r).astype(int),
+        rotation=90
+    )
 
-plt.xlabel(r"$r_j\ (h^{-1}{\rm Mpc})$")
-plt.ylabel(r"$r_i\ (h^{-1}{\rm Mpc})$")
+    plt.yticks(
+        np.arange(Nbin),
+        np.round(r).astype(int)
+    )
 
-plt.title("Jackknife Correlation Matrix")
+    plt.xlabel(r"$r_j\ (h^{-1}\mathrm{Mpc})$")
+    plt.ylabel(r"$r_i\ (h^{-1}\mathrm{Mpc})$")
+    plt.title(case.replace("_", " ").title())
 
-plt.tight_layout()
+    plt.tight_layout()
 
-plt.savefig(
-    output_dir + "correlation_matrix.png",
-    dpi=300
-)
+    plt.savefig(
+        os.path.join(folder, "correlation_matrix.png"),
+        dpi=300
+    )
 
-plt.close()
+    plt.close()
 
-print("Done.")
+    print("Saved products to", folder)
+
+print("\nFinished all four cases.")
