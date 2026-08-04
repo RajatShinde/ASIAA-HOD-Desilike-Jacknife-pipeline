@@ -1,11 +1,11 @@
 #!/bin/bash
 
-#PBS -N BAO_JK_25_49
+#PBS -N BAO_JK_50_74
 #PBS -q ct64
 #PBS -l select=1:ncpus=8:mem=60gb
-#PBS -l walltime=19:00:00
-#PBS -o /jacknife/test9m/parallelise_job.log
-#PBS -e /jacknife/test9m/parallelise_job.err
+#PBS -l walltime=23:00:00
+#PBS -o parallelise_job5074.log
+#PBS -e parallelise_job5074.err
 #PBS -j oe
 
 cd $PBS_O_WORKDIR
@@ -19,8 +19,8 @@ export MKL_NUM_THREADS=2
 echo "Running on $(hostname)"
 date
 
-START=25
-END=49
+START=50
+END=74
 NPROC=4  ##so 4*2threads=8 cpus
 
 for ((jk=START; jk<=END; jk++))

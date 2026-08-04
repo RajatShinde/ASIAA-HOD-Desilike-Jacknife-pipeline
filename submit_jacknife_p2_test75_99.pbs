@@ -3,7 +3,7 @@
 #PBS -N BAO_JK_75_99
 #PBS -q ct64
 #PBS -l select=1:ncpus=8:mem=40gb
-#PBS -l walltime=19:00:00
+#PBS -l walltime=23:00:00
 #PBS -o parallelise_job7599.log
 #PBS -e parallelise_job7599.err
 #PBS -j oe

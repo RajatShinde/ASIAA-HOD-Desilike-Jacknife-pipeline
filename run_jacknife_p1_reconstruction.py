@@ -77,8 +77,45 @@ idx = rng.choice(
 positions = positions[idx]
 
 
+# Populate dec HOD
+print("Building decHOD model...")
 
-# --------------------------------------------------------
+dec_model= PrebuiltHodModelFactory(
+    'hearin15',
+    redshift=0.246
+)
+
+dec_model.param_dict['scatter_model_param1'] = 0.4
+dec_model.param_dict['mean_occupation_centrals_assembias_param1'] = 1.0
+dec_model.param_dict['mean_occupation_satellites_assembias_param1'] = 0.2
+
+dec_model.populate_mock(halocat, seed=42)
+
+galaxies_dec =dec_model.mock.galaxy_table
+
+positions_dec= np.vstack([
+    galaxies_dec['x'],
+    galaxies_dec['y'],
+    galaxies_dec['z']
+]).T
+
+del galaxies_dec
+
+
+# Downsample
+print("Downsampling...to Nsample")
+
+rng = np.random.default_rng(seed=43)
+
+idx = rng.choice(
+    len(positions_dec),
+    size=Nsample,
+    replace=False
+)
+
+positions_dec= positions_dec[idx]
+
+
 # Random catalogue
 
 Nrand = 10*Nsample
@@ -93,8 +130,7 @@ randoms = rng.uniform(
 
 
 
-# Reconstruction
-# --------------------------------------------------------
+# Reconstruction---------------------------------
 
 print("Running reconstruction...")
 
@@ -129,8 +165,27 @@ print("Galaxy shift max    :", shift.max(), flush=True)
 displaced_positions = (positions - s) % boxsize
 
 
-# Random shifts
-# --------------------------------------------------------
+# ========================================================
+# decHOD galaxy shifts
+# ========================================================
+
+print("Reading decHOD galaxy shifts...")
+
+s_dec = recon.read_shifts(positions_dec)
+
+shift_dec = np.linalg.norm(s_dec, axis=1)
+
+print("decHOD shift mean   :", shift_dec.mean(), flush=True)
+print("decHOD shift median :", np.median(shift_dec), flush=True)
+print("decHOD shift max    :", shift_dec.max(), flush=True)
+
+displaced_positions_dec = (
+    positions_dec - s_dec
+) % boxsize
+
+
+
+# Random shifts---------------------------------
 
 print("Reading random shifts...")
 
@@ -147,8 +202,8 @@ shifted_randoms = (randoms - random_shifts) % boxsize
 
 
 
-# Jackknife cube IDs
-print("Assigning jackknife cube IDs...")
+# Jackknife cube IDs for HOD
+print("Assigning jackknife HOD IDs...")
 
 cell_x = (displaced_positions[:,0] // cellsize).astype(np.int8)
 cell_y = (displaced_positions[:,1] // cellsize).astype(np.int8)
@@ -160,6 +215,29 @@ galaxy_cellid = (
     25 * cell_z
 ) # only possibilities are 0,1,2,3,4 for each of x,y,z, so cellid arrays contain integers from 0 to 124,
 
+# ========================================================
+# Jackknife cube IDs for decHOD
+# ========================================================
+
+print("Assigning decHOD jackknife IDs...")
+
+cell_x = (
+    displaced_positions_dec[:,0] // cellsize
+).astype(np.int8)
+
+cell_y = (
+    displaced_positions_dec[:,1] // cellsize
+).astype(np.int8)
+
+cell_z = (
+    displaced_positions_dec[:,2] // cellsize
+).astype(np.int8)
+
+galaxy_cellid_dec = (
+    cell_x
+    + 5 * cell_y
+    + 25 * cell_z
+)
 
 
 #for eg, if gal x=1300 y=240 z=1820
@@ -177,18 +255,35 @@ random_cellid = (
 )  #cellid arrays contain integers from 0 to 124,
 #indicating which of the 5×5×5 jackknife cubes each galaxy or shifted random belongs to
 
-# --------------------------------------------------------
-# Save
-# --------------------------------------------------------
+# Save---------------------------------
 
 print("Saving files...")
 
-np.save(output_dir + "hod_positions_original.npy", positions)
-np.save(output_dir + "hod_positions_displaced.npy", displaced_positions)
+# HOD
 
-np.save(output_dir + "hod_randoms_shifted.npy", shifted_randoms)
+np.save(
+    output_dir + "hod_positions_original.npy",positions)
 
-np.save(output_dir + "hod_galaxy_cellid.npy", galaxy_cellid) ##simply contains array([ 0, 56, 77, 124, 13, .77.. ]), len=no.of galaxies
-np.save(output_dir + "hod_random_cellid.npy", random_cellid)
+np.save(
+    output_dir + "hod_positions_displaced.npy",    displaced_positions)
+
+np.save(
+    output_dir + "hod_galaxy_cellid.npy",galaxy_cellid)
+
+# decHOD
+
+np.save(output_dir + "dec_positions_original.npy",  positions_dec)
+
+np.save(
+    output_dir + "dec_positions_displaced.npy",    displaced_positions_dec)
+
+np.save(  output_dir + "dec_galaxy_cellid.npy",    galaxy_cellid_dec)
+
+# Shared reconstructed randoms
+
+np.save(
+    output_dir + "hod_randoms_shifted.npy",    shifted_randoms)
+
+np.save(    output_dir + "hod_random_cellid.npy", random_cellid)
 
 print(f"\nFinished in {time.time()-start_time:.1f} seconds.")

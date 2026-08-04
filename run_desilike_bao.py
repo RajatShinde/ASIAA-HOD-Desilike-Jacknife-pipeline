@@ -1,71 +1,105 @@
 import numpy as np
 
+from cosmoprimo import Cosmology
 from desilike.theories.galaxy_clustering import (
     BAOPowerSpectrumTemplate,
     SimpleBAOWigglesTracerCorrelationFunctionMultipoles
 )
-
 from desilike.observables.galaxy_clustering import (
-    TracerCorrelationFunctionMultipolesObservable
-)
-
-from desilike.likelihoods import (
-    ObservablesGaussianLikelihood
-)
-
+    TracerCorrelationFunctionMultipolesObservable)
+from desilike.likelihoods import ObservablesGaussianLikelihood
 from desilike.profilers import MinuitProfiler
 
-
-# =====================================================
-# 1. Load reconstructed BAO measurement
-# =====================================================
+# Input BAO measurement
 
 basedir = "/theory/home/rshinde/projects/jacknife/test9m/"
+z = 0.246
+
+xi = np.load(basedir + "xi_mean_reconstructed.npy")
+cov = np.load(basedir + "covariance.npy")
+
+# correlation function bins
+rbins = np.arange(50., 154., 4.)
+s = 0.5 * (rbins[:-1] + rbins[1:])
 
 
-xi = np.load(
-    basedir + "xi_mean_reconstructed.npy"
+print("DATA")
+print("xi bins =", len(xi))
+print("cov =", cov.shape)
+
+
+
+# ------------------------------------------------------------
+# Fiducial cosmology used by BAO template
+# BAO fitting measures dilation relative to this cosmology:
+#
+# q_parallel = H_fid(z) * r_d,fid / [H(z) * r_d]
+#
+# q_perp     = [D_M(z)/r_d] / [D_M,fid(z)/r_d,fid]
+#
+# alpha_iso = (q_parallel * q_perp^2)^(1/3)
+#
+# alpha = 1 means recovered BAO scale matches fiducial
+# ------------------------------------------------------------
+
+omega_dm=0.26   ##0.2589 bigmdpl
+omega_b=0.048206
+h=0.1777
+
+cosmo = Cosmology(
+    engine="class",
+    Omega_cdm=omega_dm,   
+    Omega_b= omega_b,
+    h=h,
+    n_s=0.96,
+    sigma8=0.8228
 )
 
-cov = np.load(
-    basedir + "covariance.npy"
-)
+
+DM = cosmo.comoving_radial_distance(z)
+Hz = cosmo.hubble_function(z)
+
+# Volume averaged BAO distance:
+#
+# D_V(z) = [ D_M(z)^2 * c*z/H(z) ]^(1/3)
+
+DV = (DM**2 * 299792.458*z / Hz)**(1/3)
 
 
-rbins = np.arange(
-    50.,
-    154.,
-    4.
-)
+print("\nCOSMOLOGY")
+print("h =", cosmo.h)
+print("Omega_m =", omega_dm+omega_b)
+print("rd =", cosmo.rs_drag)
+print("DV/rd =", DV / cosmo.rs_drag)
 
-s = 0.5*(rbins[1:] + rbins[:-1])
+# BAO model
+#
+# Uses linear BAO wiggle template generated for the chosen
+# fiducial cosmology.
+# ------------------------------------------------------------
 
 
-print("Data shape:", xi.shape)
-print("Covariance shape:", cov.shape)
-
-
-
-# =====================================================
-# 2. BAO theory model
-# =====================================================
 
 template = BAOPowerSpectrumTemplate(
-    z=0.246
+    z=z,
+    fiducial=cosmo
 )
 
 
 theory = SimpleBAOWigglesTracerCorrelationFunctionMultipoles(
     s=s,
-    ells=(0,),
+    ells=(0,), #this is just monopole
     template=template
 )
 
 
-
-# =====================================================
-# 3. Observable
-# =====================================================
+# ------------------------------------------------------------
+# Likelihood:
+#
+# chi2 = (xi_data - xi_model)^T C^-1 (xi_data - xi_model)
+#
+# where C is jackknife covariance matrix
+# ------------------------------------------------------------
 
 observable = TracerCorrelationFunctionMultipolesObservable(
     data=xi,
@@ -76,126 +110,55 @@ observable = TracerCorrelationFunctionMultipolesObservable(
 )
 
 
-
 likelihood = ObservablesGaussianLikelihood(
     observables=[observable]
 )
 
 
-
-print("\nParameters before fixing:")
+print("\nPARAMETERS")
 for p in likelihood.varied_params:
     print(p)
 
 
+# ------------------------------------------------------------
+# Minimize chi2 / maximize likelihood
+# ------------------------------------------------------------
 
-# =====================================================
-# 4. Force isotropic BAO dilation
-# =====================================================
-
-# Remove AP anisotropy:
-# qpar = qper = qiso
-
-params = theory.init.params
-
-
-if 'qpar' in params:
-    params['qpar'].update(
-        derived='qiso'
-    )
-
-if 'qper' in params:
-    params['qper'].update(
-        derived='qiso'
-    )
-
-
-print("\nParameters after isotropic constraint:")
-
-for p in likelihood.varied_params:
-    print(p)
-
-
-
-# =====================================================
-# 5. Fit
-# =====================================================
-
-
-profiler = MinuitProfiler(
+profiler = MinuitProfiler( 
     likelihood,
     seed=42
 )
 
-
 profiles = profiler.maximize(
-    niterations=3
+    niterations=10
 )
-
 
 bestfit = profiles.bestfit
 
 
+# ------------------------------------------------------------
+# Extract BAO dilation
+#
+# q_parallel and q_perp describe anisotropic shifts.
+# Convert to isotropic BAO scale:
+#
+# alpha = (q_parallel * q_perp^2)^(1/3)
+# ------------------------------------------------------------
 
-# =====================================================
-# 6. Output alpha
-# =====================================================
+qpar = np.asarray(bestfit["qpar"]).flat[0]
+qper = np.asarray(bestfit["qper"]).flat[0]
 
-
-print("\n==============================")
-print(" BAO FIT RESULT")
-print("==============================")
-
-
-
-if 'qiso' in bestfit:
-
-    alpha = np.atleast_1d(
-        bestfit['qiso'].value
-    )[0]
+alpha = (qpar * qper**2)**(1/3)   ###alpha definition
 
 
-elif 'qpar' in bestfit:
-
-    qpar = np.atleast_1d(
-        bestfit['qpar'].value
-    )[0]
-
-    qper = np.atleast_1d(
-        bestfit['qper'].value
-    )[0]
-
-    alpha = (
-        qpar*qper*qper
-    )**(1/3)
+print("\nBAO")
+print("qpar =", qpar)
+print("qper =", qper)
+print("alpha =", alpha)
+print("shift (%) =", (alpha - 1)*100)
 
 
-
-else:
-    raise RuntimeError(
-        "No BAO dilation parameter found"
-    )
-
-
-
-print(
-    f"\nalpha = {alpha:.6f}"
+np.save(
+    basedir + "bao_alpha_extreme.npy",
+    np.array([alpha])
 )
-
-
-print(
-    f"BAO shift = {(alpha-1)*100:.3f}%"
-)
-
-
-
-# =====================================================
-# 7. Save
-# =====================================================
-
-
-bestfit.save(
-    basedir + "bao_iso_bestfit.npy"
-)
-
-print("\nSaved best-fit.")

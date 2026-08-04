@@ -28,7 +28,7 @@ print(f"Running jackknife region {jk}", flush=True)
 boxsize = 2500.0
 nthreads = 2
 
-output_dir = "/theory/home/rshinde/projects/jacknife/test9m/"
+output_dir = "/theory/home/rshinde/projects/jacknife/test90m/"
 
 
 rbins = np.arange(
@@ -50,22 +50,26 @@ displaced_positions = np.load(
     "hod_positions_displaced.npy"
 )
 
+dec_displaced_positions = np.load(
+    output_dir +
+    "dec_positions_displaced.npy"
+)
 
+
+hod_positions_original = np.load(
+    output_dir +
+    "hod_positions_original.npy"
+)
+
+dec_positions_original = np.load(
+    output_dir +
+    "dec_positions_original.npy"
+)
+
+#########
 shifted_randoms = np.load(
     output_dir +
     "hod_randoms_shifted.npy"
-)
-
-# Load precomputed xi_SS
-xi_SS = np.load(
-    output_dir +
-    "xi_SS_full.npy"
-)
-
-
-galaxy_cellid = np.load(
-    output_dir +
-    "hod_galaxy_cellid.npy"
 )
 
 
@@ -73,6 +77,26 @@ random_cellid = np.load(
     output_dir +
     "hod_random_cellid.npy"
 )
+
+
+# Load precomputed xi_SS
+xi_SS = np.load(
+    output_dir +
+    "xi_SS_full.npy"
+)
+
+##########
+galaxy_cellid = np.load(
+    output_dir +
+    "hod_galaxy_cellid.npy"
+)
+
+dec_galaxy_cellid = np.load(
+    output_dir +
+    "dec_galaxy_cellid.npy"
+)
+
+####################################################3
 
 
 
@@ -154,98 +178,106 @@ def compute_xi_cross(pos1, pos2):
 # Remove one jackknife region
 # ======================================================
 
-print(
-    f"Removing cell {jk}",
-    flush=True
-)
+print(f"Removing cell {jk}", flush=True)
 
-
-gal_mask = galaxy_cellid != jk
-
+hod_mask = galaxy_cellid != jk
+dec_mask = dec_galaxy_cellid != jk
 rand_mask = random_cellid != jk
 
 
+# reconstructed catalogues
 
-D_jk = displaced_positions[gal_mask]
+hod_D = displaced_positions[hod_mask]
+dec_D = dec_displaced_positions[dec_mask]
 
-S_jk = shifted_randoms[rand_mask]
+# original catalogues
 
+hod_O = hod_positions_original[hod_mask]
+dec_O = dec_positions_original[dec_mask]
 
-print(
-    "Remaining galaxies:",
-    len(D_jk),
-    flush=True
-)
+# shifted randoms
 
-
-print(
-    "Remaining randoms:",
-    len(S_jk),
-    flush=True
-)
+S = shifted_randoms[rand_mask]
 
 
-
-# ======================================================
-# Compute correlations
-# ======================================================
-
-print("Computing xi_DD...", flush=True)
-
-xi_DD = compute_xi_auto(
-    D_jk
-)
-
-
-print("Computing xi_DS...", flush=True)
-
-xi_DS = compute_xi_cross(
-    D_jk,
-    S_jk
-)
-
+print("Remaining HOD galaxies :", len(hod_D), flush=True)
+print("Remaining DEC galaxies :", len(dec_D), flush=True)
+print("Remaining randoms      :", len(S), flush=True)
 
 
 # ======================================================
-# Reconstruction estimator
+# HOD reconstructed
 # ======================================================
 
-xi_rec = (
-    xi_DD
-    +
-    xi_SS
-    -
-    2.0*xi_DS
-)
+print("HOD reconstructed...", flush=True)
 
+hod_xi_DD = compute_xi_auto(hod_D)
+hod_xi_DS = compute_xi_cross(hod_D, S)
+
+hod_xi_rec = hod_xi_DD + xi_SS - 2.0 * hod_xi_DS
+
+
+# ======================================================
+# DEC reconstructed
+# ======================================================
+
+print("DEC reconstructed...", flush=True)
+
+dec_xi_DD = compute_xi_auto(dec_D)
+dec_xi_DS = compute_xi_cross(dec_D, S)
+
+dec_xi_rec = dec_xi_DD + xi_SS - 2.0 * dec_xi_DS
+
+
+# ======================================================
+# Original (no reconstruction)
+# ======================================================
+
+print("HOD original...", flush=True)
+hod_xi_orig = compute_xi_auto(hod_O)
+
+print("DEC original...", flush=True)
+dec_xi_orig = compute_xi_auto(dec_O)
 
 
 # ======================================================
 # Save
 # ======================================================
 
-outfile = (
-    output_dir +
-    f"xi_reconstructed_JK{jk:03d}.npy"
+np.save(
+    output_dir + "hod_reconstructed/" +
+    f"xi_JK{jk:03d}.npy",
+    hod_xi_rec
 )
-
 
 np.save(
-    outfile,
-    xi_rec
+    output_dir + "dec_reconstructed/" +
+    f"xi_JK{jk:03d}.npy",
+    dec_xi_rec
+)
+
+np.save(
+    output_dir + "hod_original/" +
+    f"xi_JK{jk:03d}.npy",
+    hod_xi_orig
+)
+
+np.save(
+    output_dir + "dec_original/" +
+    f"xi_JK{jk:03d}.npy",
+    dec_xi_orig
 )
 
 
-print(
-    "Saved:",
-    outfile,
-    flush=True
-)
+print("\nSaved")
+print(output_dir + "hod_reconstructed/" + f"xi_JK{jk:03d}.npy")
+print(output_dir + "dec_reconstructed/" + f"xi_JK{jk:03d}.npy")
+print(output_dir + "hod_original/" + f"xi_JK{jk:03d}.npy")
+print(output_dir + "dec_original/" + f"xi_JK{jk:03d}.npy")
 
-
 print(
-    "Runtime:",
-    time.time()-start_time,
+    "\nRuntime:",
+    time.time() - start_time,
     "seconds",
     flush=True
 )
