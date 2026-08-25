@@ -28,7 +28,7 @@ print(f"Running jackknife region {jk}", flush=True)
 boxsize = 2500.0
 nthreads = 2
 
-output_dir = "/theory/home/rshinde/projects/jacknife/test90m/"
+output_dir = "/theory/home/rshinde/projects/jacknife/test9m/correct_cosmology/"
 
 
 rbins = np.arange(

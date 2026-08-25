@@ -4,13 +4,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 
-basedir = "/theory/home/rshinde/projects/jacknife/test90m/"
+basedir = "/theory/home/rshinde/projects/jacknife/test9m/correct_workflow/"
 
 cases = [
-    "hod_reconstructed",
-    "dec_reconstructed",
-    "hod_original",
-    "dec_original"
+    "hod_reconstructed_1",
+    "dec_reconstructed_1",
+    "hod_original_1",
+    "dec_original_1"
 ]
 
 Njack = 125

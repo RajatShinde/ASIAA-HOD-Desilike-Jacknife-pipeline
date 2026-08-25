@@ -1,0 +1,19 @@
+#!/bin/bash
+#PBS -N jacknife_worker_unreconstructed
+#PBS -q serial
+#PBS -o jacknife_worker_unreconstructed.log
+#PBS -e jacknife_worker_unreconstructed.err
+#PBS -l walltime=20:00:00
+#PBS -l select=1:ncpus=8:mem=30gb
+
+cd $PBS_O_WORKDIR
+
+# Set OMP threads to match the requested PBS processors (ppn)
+export OMP_NUM_THREADS=8
+export MKL_NUM_THREADS=8
+
+source ~/.bashrc
+conda activate haloenv
+
+python run_jacknife_worker_diagnostic.py 30
+#python run_jacknife_worker_unreconstructed.py 45

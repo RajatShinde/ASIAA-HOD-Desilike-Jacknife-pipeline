@@ -1,0 +1,45 @@
+#!/bin/bash
+
+#PBS -N BAO_JK_0_11
+#PBS -q serial
+#PBS -l select=1:ncpus=8:mem=40gb
+#PBS -l walltime=72:00:00
+#PBS -o /theory/home/rshinde/projects/jacknife/test90m/parallelise_job0115.log
+#PBS -e /theory/home/rshinde/projects/jacknife/test90m/parallelise_job0115.err
+#PBS -j oe
+
+cd $PBS_O_WORKDIR
+
+source ~/.bashrc
+conda activate haloenv
+
+export OMP_NUM_THREADS=2
+export MKL_NUM_THREADS=2
+
+echo "Running on $(hostname)"
+date
+
+START=0
+END=11
+
+NPROC=4    # 4 Python processes × 2 threads = 8 CPUs
+
+for ((jk=START; jk<=END; jk++))
+do
+    echo "Launching JK ${jk}"
+
+    python -u run_jacknife_worker_diagnostic5m.py ${jk} &
+    python -u run_jacknife_worker_diagnostic_reconstructed5m.py ${jk} &
+
+    # Keep at most NPROC Python processes running simultaneously
+    while [ "$(jobs -r | wc -l)" -ge "$NPROC" ]
+    do
+        sleep 5
+    done
+done
+
+wait
+
+echo "All realizations finished."
+
+date

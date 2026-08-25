@@ -1,11 +1,11 @@
 #!/bin/bash
 
 #PBS -N SS_xis90m
-#PBS -q serial
-#PBS -o SS_xis90m.log
-#PBS -e SS_xis90m.err
-#PBS -l walltime=50:00:00
-#PBS -l select=1:ncpus=10:mem=40gb
+#PBS -q ct128
+#PBS -o RR_xis90m_indexes.log
+#PBS -e RR_xis90m_indexes.err
+#PBS -l walltime=36:00:00
+#PBS -l select=1:ncpus=64:mem=60gb
 
 
 cd $PBS_O_WORKDIR
@@ -26,7 +26,7 @@ conda activate haloenv
 which python
 python --version
 
-python -u compute_xiSS_once.py
+python -u compute_RR_indicing.py
 
 echo "Finished at:"
 date

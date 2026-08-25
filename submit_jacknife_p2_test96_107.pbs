@@ -1,11 +1,11 @@
 #!/bin/bash
 
-#PBS -N BAO_JK_0_24
-#PBS -q ct64
-#PBS -l select=1:ncpus=8:mem=60gb
-#PBS -l walltime=19:00:00
-#PBS -o parallelise_job024.log
-#PBS -e parallelise_job024.err
+#PBS -N BAO_JK_96_107
+#PBS -q serial
+#PBS -l select=1:ncpus=8:mem=50gb
+#PBS -l walltime=93:00:00
+#PBS -o /theory/home/rshinde/projects/jacknife/test90m/parallelise_job96_107.log
+#PBS -e /theory/home/rshinde/projects/jacknife/test90m/parallelise_job96_107.err
 #PBS -j oe
 
 cd $PBS_O_WORKDIR
@@ -19,15 +19,16 @@ export MKL_NUM_THREADS=2
 echo "Running on $(hostname)"
 date
 
-START=0
-END=24
+START=96
+END=107
 NPROC=4  ##so 4*2threads=8 cpus
 
 for ((jk=START; jk<=END; jk++))
 do
     echo "Launching JK ${jk}"
 
-    python -u run_jacknife_worker.py ${jk} &
+    python -u run_jacknife_worker_diagnostic.py ${jk} &
+    python -u run_jacknife_worker_diagnostic_reconstructed.py ${jk} &
 
     # keep only NPROC jobs running simultaneously
     while [ "$(jobs -r | wc -l)" -ge "$NPROC" ]

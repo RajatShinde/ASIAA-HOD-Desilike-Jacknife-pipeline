@@ -16,33 +16,24 @@ from desilike.likelihoods import ObservablesGaussianLikelihood
 from desilike.profilers import MinuitProfiler
 
 
-basedir = "/theory/home/rshinde/projects/jacknife/test90m/"
+basedir = "/theory/home/rshinde/projects/jacknife/test9m/correct_workflow/"
 
 cases = [
-    "hod_reconstructed",
-    "dec_reconstructed",
-    "hod_original",
-    "dec_original"
+    "hod_reconstructed_1",
+    "dec_reconstructed_1",
+    "hod_original_1",
+    "dec_original_1"
 ]
 
 z = 0.246
 
-rbins = np.arange(50., 154., 4.)
-s = 0.5 * (rbins[:-1] + rbins[1:])
-
-
-# ------------------------------------------------------------
-# Fiducial cosmology used for the BAO template
-#
-# q_parallel = H_fid r_d,fid / (H r_d)
-# q_perp     = (D_M/r_d)/(D_M,fid/r_d,fid)
-#
-# alpha = (q_parallel q_perp²)^(1/3)
-# ------------------------------------------------------------
+rbins = np.arange(50.,154.,4.)
+s = 0.5*(rbins[:-1]+rbins[1:])
 
 omega_dm = 0.258909
 omega_b = 0.048206
-h = 0.6777
+h = 0.6777   
+
 
 cosmo = Cosmology(
     engine="class",
@@ -53,20 +44,19 @@ cosmo = Cosmology(
     sigma8=0.8228
 )
 
-
 DM = cosmo.comoving_radial_distance(z)
 Hz = cosmo.hubble_function(z)
-DV = (DM**2 * 299792.458 * z / Hz)**(1./3.)
 
+DV = (DM**2 * 299792.458*z/Hz)**(1./3.)
+
+print("==============================")
 print("COSMOLOGY")
-print("h =", cosmo.h)
-print("Omega_m =", omega_dm + omega_b)
-print("rd =", cosmo.rs_drag)
-print("DV/rd =", DV / cosmo.rs_drag)
-
-
-results = []
-
+print("==============================")
+print("h =",cosmo.h)  ###h and Omega m here agree with BigMDPL
+print("Omega_m =",omega_dm+omega_b)
+print("rd =",cosmo.rs_drag)
+print("DV/rd =",DV/cosmo.rs_drag)
+results=[]
 
 for case in cases:
 
@@ -74,26 +64,28 @@ for case in cases:
     print(case)
     print("===================================")
 
-    folder = os.path.join(basedir, case)
 
-    xi = np.load(os.path.join(folder, "xi_mean.npy"))
-    cov = np.load(os.path.join(folder, "covariance.npy"))
+    folder=os.path.join(basedir,case)
 
-    print("xi bins =", len(xi))
-    print("cov =", cov.shape)
+    xi=np.load(os.path.join(folder,"xi_mean.npy"))
+    cov=np.load(os.path.join(folder,"covariance.npy"))
 
-    template = BAOPowerSpectrumTemplate(
+    print("xi bins =",len(xi))
+    print("cov =",cov.shape)
+
+
+    template=BAOPowerSpectrumTemplate(
         z=z,
         fiducial=cosmo
     )
 
-    theory = SimpleBAOWigglesTracerCorrelationFunctionMultipoles(
+    theory=SimpleBAOWigglesTracerCorrelationFunctionMultipoles(
         s=s,
         ells=(0,),
         template=template
     )
 
-    observable = TracerCorrelationFunctionMultipolesObservable(
+    observable=TracerCorrelationFunctionMultipolesObservable(
         data=xi,
         covariance=cov,
         theory=theory,
@@ -101,53 +93,103 @@ for case in cases:
         ells=(0,)
     )
 
-    likelihood = ObservablesGaussianLikelihood(
+    likelihood=ObservablesGaussianLikelihood(
         observables=[observable]
     )
 
-    profiler = MinuitProfiler(
+    profiler=MinuitProfiler(
         likelihood,
         seed=42
     )
 
-    profiles = profiler.maximize(
+    profiles=profiler.maximize(
         niterations=10
     )
 
-    bestfit = profiles.bestfit
+    bestfit=profiles.bestfit
 
-    qpar = np.asarray(bestfit["qpar"]).flat[0]
-    qper = np.asarray(bestfit["qper"]).flat[0]
+    qpar=np.asarray(bestfit["qpar"]).flat[0]
+    qper=np.asarray(bestfit["qper"]).flat[0]
 
-    alpha = (qpar * qper**2)**(1./3.)
+    alpha=(qpar*qper**2)**(1./3.)
 
-    print("qpar =", qpar)
-    print("qper =", qper)
-    print("alpha =", alpha)
-    print("shift (%) =", (alpha - 1.) * 100.)
+    # ------------------------------------------------
+    # Alpha error
+    #
+    # Use covariance stored in profiles
+    # ------------------------------------------------
+
+    pcov = profiles.covariance
+
+    # convert covariance object to numpy
+    C = np.array(pcov)
+
+    names = [str(p) for p in pcov.params()]
+
+    iqpar = names.index("qpar")
+    iqper = names.index("qper")
+
+    var_qpar = C[iqpar,iqpar]
+    var_qper = C[iqper,iqper]
+    cov_qpar_qper = C[iqpar,iqper]
+
+    dalpha_dqpar = alpha/(3.*qpar)
+    dalpha_dqper = 2.*alpha/(3.*qper)
+
+    sigma_alpha=np.sqrt(
+        dalpha_dqpar**2*var_qpar
+        +
+        dalpha_dqper**2*var_qper
+        +
+        2*dalpha_dqpar*dalpha_dqper*cov_qpar_qper
+    )
+
+    print("\nBAO RESULT")
+    print("------------------------------")
+    print("qpar =",qpar)
+    print("qper =",qper)
+    print(
+        f"alpha = {alpha:.6f} ± {sigma_alpha:.6f}"
+    )
+    print(
+        "shift (%) =",
+        (alpha-1.)*100.
+    )
+
 
     np.save(
-        os.path.join(folder, "bao_alpha.npy"),
-        np.array([alpha])
+        os.path.join(folder,"bao_alpha.npy"),
+        np.array([alpha,sigma_alpha])
     )
 
     bestfit.save(
-        os.path.join(folder, "bao_bestfit.npy")
+        os.path.join(folder,"bao_bestfit.npy")
     )
 
-    results.append([
-        case,
-        qpar,
-        qper,
-        alpha,
-        (alpha - 1.) * 100.
-    ])
+    results.append(
+        [
+            case,
+            qpar,
+            qper,
+            alpha,
+            sigma_alpha
+        ]
+    )
 
 
 print("\n================ SUMMARY ================")
-print(f"{'Case':20s} {'qpar':>10s} {'qper':>10s} {'alpha':>10s}")
 
-for case, qpar, qper, alpha, shift in results:
-    print(f"{case:20s} {qpar:10.5f} {qper:10.5f} {alpha:10.5f}")
+print(
+    f"{'Case':20s} {'qpar':>10s} {'qper':>10s} {'alpha':>20s}"
+)
+
+for case,qpar,qper,alpha,sigma_alpha in results:
+
+    print(
+        f"{case:20s}"
+        f"{qpar:10.5f}"
+        f"{qper:10.5f}"
+        f"{alpha:10.5f} ± {sigma_alpha:.5f}"
+    )
 
 print("=========================================")

@@ -3,7 +3,7 @@
 #PBS -q serial
 #PBS -o reconstruction_90m.log
 #PBS -e reconstruction_90m.err
-#PBS -l walltime=12:00:00
+#PBS -l walltime=24:00:00
 #PBS -l select=1:ncpus=8:mem=30gb
 
 cd $PBS_O_WORKDIR
@@ -16,4 +16,4 @@ source ~/.bashrc
 conda activate haloenv
 
 #python run_clustering.py
-python run_jacknife_p1_reconstruction.py
+python run_jacknife_p1_reconstruction_new.py

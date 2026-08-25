@@ -1,11 +1,11 @@
 #!/bin/bash
 
-#PBS -N BAO_JK_75_99
-#PBS -q ct64
+#PBS -N BAO_JK_108_118
+#PBS -q serial
 #PBS -l select=1:ncpus=8:mem=40gb
-#PBS -l walltime=23:00:00
-#PBS -o parallelise_job7599.log
-#PBS -e parallelise_job7599.err
+#PBS -l walltime=72:30:00
+#PBS -o /theory/home/rshinde/projects/jacknife/test90m/parallelise_job108_118.log
+#PBS -e /theory/home/rshinde/projects/jacknife/test90m/parallelise_job108_118.err
 #PBS -j oe
 
 cd $PBS_O_WORKDIR
@@ -16,18 +16,20 @@ conda activate haloenv
 export OMP_NUM_THREADS=2
 export MKL_NUM_THREADS=2
 
-echo "Running on $(hostname)"
+echo "Running on $(hostname)"2
 date
 
-START=75
-END=99
+START=108
+END=118
+
 NPROC=4  ##so 4*2threads=8 cpus
 
 for ((jk=START; jk<=END; jk++))
 do
     echo "Launching JK ${jk}"
 
-    python -u run_jacknife_worker.py ${jk} &
+    python -u run_jacknife_worker_diagnostic5m.py ${jk} &
+    python -u run_jacknife_worker_diagnostic_reconstructed5m.py ${jk} &
 
     # keep only NPROC jobs running simultaneously
     while [ "$(jobs -r | wc -l)" -ge "$NPROC" ]

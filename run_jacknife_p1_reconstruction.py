@@ -14,7 +14,7 @@ cellsize = 500.0          # 5 x 5 x 5 jackknife cubes
 
 Nsample = 9000000
 
-output_dir = "/theory/home/rshinde/projects/jacknife/test90m/"
+output_dir = "/theory/home/rshinde/projects/jacknife/test9m/correct_cosmology/"
 import os
 
 os.makedirs(output_dir, exist_ok=True)
@@ -118,7 +118,7 @@ positions_dec= positions_dec[idx]
 
 # Random catalogue
 
-Nrand = 10*Nsample
+Nrand = 1*Nsample
 
 print(f"Generating {Nrand} randoms...")
 
@@ -261,28 +261,23 @@ print("Saving files...")
 
 # HOD
 
-np.save(
-    output_dir + "hod_positions_original.npy",positions)
+np.save(output_dir + "hod_positions_original.npy",positions)
 
-np.save(
-    output_dir + "hod_positions_displaced.npy",    displaced_positions)
+np.save(output_dir + "hod_positions_displaced.npy",    displaced_positions)
 
-np.save(
-    output_dir + "hod_galaxy_cellid.npy",galaxy_cellid)
+np.save(output_dir + "hod_galaxy_cellid.npy",galaxy_cellid)
 
 # decHOD
 
 np.save(output_dir + "dec_positions_original.npy",  positions_dec)
 
-np.save(
-    output_dir + "dec_positions_displaced.npy",    displaced_positions_dec)
+np.save(output_dir + "dec_positions_displaced.npy",    displaced_positions_dec)
 
 np.save(  output_dir + "dec_galaxy_cellid.npy",    galaxy_cellid_dec)
 
 # Shared reconstructed randoms
 
-np.save(
-    output_dir + "hod_randoms_shifted.npy",    shifted_randoms)
+np.save(output_dir + "hod_randoms_shifted.npy",    shifted_randoms)
 
 np.save(    output_dir + "hod_random_cellid.npy", random_cellid)
 
